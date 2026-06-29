@@ -1,0 +1,1793 @@
+--[[
+    🏥 KuroVault — Animal Hospital Auto Play Script v2.0
+    UI: HyperUI by RkpyDevelopment Team™
+    Game: Animal Hospital (Place ID: 12842445595)
+
+    AUTO PLAY FEATURES:
+    - Auto DNA/Blood Sample
+    - Auto Progress Bar Healing
+    - Auto Get Kill Items (Taser/Gun/Maple Syrup/Eye Drops)
+    - Auto Heal Patients
+    - Auto Wait & Cycle Patients
+
+    © 2026 RkpyDevelopment Team™ — TheRkpyYT & Dev-ShiroHub
+--]]
+
+local HyperUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/KuroLabs-Inc/HyperUI/refs/heads/main/HyperUI.lua"))()
+
+local Window = HyperUI:CreateWindow({
+    Title = "Animal Hospital",
+    SubTitle = "KuroVault Auto Play v2.0",
+    ToggleText = "KuroVault",
+    ToggleImage = 13510032884,
+    Theme = "Default",
+    KeySystem = {
+        Title = "KuroVault Authentication",
+        SubTitle = "Enter key to continue",
+        Keys = {"KURO-2026-VAULT", "RKPY-ANIMAL-HOSPITAL", "KURO-AUTOPLAY"},
+        Note = "Join discord.gg/kurovault for key!",
+        Discord = "discord.gg/kurovault",
+        SaveKey = true,
+    }
+})
+
+-- ========== TABS ==========
+local AutoPlay = Window:CreateTab({ Name = "🤖 Auto Play", Icon = 10709790937 })
+local Patients = Window:CreateTab({ Name = "🐾 Patients", Icon = 10723417965 })
+local Items = Window:CreateTab({ Name = "🔫 Items", Icon = 10734948008 })
+local Anomaly = Window:CreateTab({ Name = "👁️ Anomaly", Icon = 10747349409 })
+local Visual = Window:CreateTab({ Name = "👁️ Visuals", Icon = 10734950309 })
+local Misc = Window:CreateTab({ Name = "⚙️ Misc", Icon = 10734950309 })
+
+-- ========== SERVICES ==========
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+local Workspace = game:GetService("Workspace")
+local Camera = workspace.CurrentCamera
+
+-- ========== STATE VARIABLES ==========
+getgenv().AutoPlayEnabled = false
+getgenv().AutoDNASample = false
+getgenv().AutoBloodSample = false
+getgenv().AutoHealProgress = false
+getgenv().AutoGetItems = false
+getgenv().AutoKillMonsters = false
+getgenv().AutoWaitPatients = false
+getgenv().AutoCyclePatients = false
+getgenv().AutoSurgery = false
+getgenv().AutoShutterPhoto = false
+getgenv().AutoRejectAnomaly = false
+getgenv().AutoAcceptNormal = false
+getgenv().AutoSanity = false
+getgenv().AutoCoffee = false
+getgenv().AutoFood = false
+getgenv().AutoMapleSyrup = false
+getgenv().AutoEyeDrops = false
+getgenv().AutoTaser = false
+getgenv().AutoGun = false
+
+-- Settings
+getgenv().HealDelay = 1
+getgenv().PatientWaitDelay = 3
+getgenv().SanityThreshold = 30
+getgenv().AutoPlaySpeed = 1
+
+-- ========== REMOTES (Auto-Detect & Cache) ==========
+local Remotes = {
+    Treat = nil,
+    Diagnose = nil,
+    Photo = nil,
+    Reject = nil,
+    Accept = nil,
+    Shift = nil,
+    Sanity = nil,
+    Buy = nil,
+    Surgery = nil,
+    DNA = nil,
+    Blood = nil,
+    Heal = nil,
+    Progress = nil,
+    GetItem = nil,
+    EquipItem = nil,
+    UseItem = nil,
+    Shutter = nil,
+    CheckAnomaly = nil,
+    PatientLeave = nil,
+    CashCollect = nil,
+}
+
+local function FindRemotes()
+    for _, v in pairs(ReplicatedStorage:GetDescendants()) do
+        if v:IsA("RemoteEvent") or v:IsA("RemoteFunction") then
+            local name = v.Name:lower()
+            if name:find("treat") or name:find("heal") or name:find("cure") then
+                Remotes.Treat = v
+            elseif name:find("diagnose") or name:find("check") or name:find("inspect") then
+                Remotes.Diagnose = v
+            elseif name:find("photo") or name:find("picture") or name:find("camera") then
+                Remotes.Photo = v
+            elseif name:find("reject") or name:find("deny") or name:find("kick") then
+                Remotes.Reject = v
+            elseif name:find("accept") or name:find("admit") or name:find("letin") then
+                Remotes.Accept = v
+            elseif name:find("shift") or name:find("round") or name:find("next") then
+                Remotes.Shift = v
+            elseif name:find("sanity") or name:find("coffee") or name:find("food") then
+                Remotes.Sanity = v
+            elseif name:find("buy") or name:find("purchase") or name:find("shop") then
+                Remotes.Buy = v
+            elseif name:find("surgery") or name:find("operate") or name:find("cut") then
+                Remotes.Surgery = v
+            elseif name:find("dna") or name:find("sample") then
+                Remotes.DNA = v
+            elseif name:find("blood") or name:find("draw") then
+                Remotes.Blood = v
+            elseif name:find("progress") or name:find("bar") or name:find("fill") then
+                Remotes.Progress = v
+            elseif name:find("getitem") or name:find("pickup") or name:find("grab") then
+                Remotes.GetItem = v
+            elseif name:find("equip") or name:find("hold") then
+                Remotes.EquipItem = v
+            elseif name:find("use") or name:find("activate") then
+                Remotes.UseItem = v
+            elseif name:find("shutter") or name:find("close") or name:find("blind") then
+                Remotes.Shutter = v
+            elseif name:find("anomaly") or name:find("check") then
+                Remotes.CheckAnomaly = v
+            elseif name:find("leave") or name:find("depart") or name:find("exit") then
+                Remotes.PatientLeave = v
+            elseif name:find("cash") or name:find("money") or name:find("collect") then
+                Remotes.CashCollect = v
+            end
+        end
+    end
+
+    -- Check Workspace for ClickDetectors (alternative interaction)
+    for _, obj in pairs(Workspace:GetDescendants()) do
+        if obj:IsA("ClickDetector") then
+            local parentName = obj.Parent and obj.Parent.Name:lower() or ""
+            if parentName:find("dna") or parentName:find("sample") then
+                Remotes.DNA_Click = obj
+            elseif parentName:find("blood") then
+                Remotes.Blood_Click = obj
+            elseif parentName:find("taser") then
+                Remotes.Taser_Click = obj
+            elseif parentName:find("gun") then
+                Remotes.Gun_Click = obj
+            elseif parentName:find("maple") or parentName:find("syrup") then
+                Remotes.Maple_Click = obj
+            elseif parentName:find("eye") or parentName:find("drop") then
+                Remotes.EyeDrops_Click = obj
+            elseif parentName:find("shutter") or parentName:find("blind") then
+                Remotes.Shutter_Click = obj
+            end
+        end
+    end
+end
+
+FindRemotes()
+
+-- ========== UTILITY FUNCTIONS ==========
+local function Notify(title, content, type)
+    Window:Notify({
+        Title = title,
+        Content = content,
+        Type = type or "Info",
+        Duration = 3
+    })
+end
+
+local function GetCharacter()
+    if not Character or not Character.Parent then
+        Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+        Humanoid = Character:WaitForChild("Humanoid")
+        HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+    end
+    return Character, Humanoid, HumanoidRootPart
+end
+
+local function TeleportTo(position)
+    local _, _, hrp = GetCharacter()
+    if hrp then
+        hrp.CFrame = CFrame.new(position)
+    end
+end
+
+local function GetDistance(pos1, pos2)
+    return (pos1 - pos2).Magnitude
+end
+
+local function GetSanity()
+    local sanityGui = LocalPlayer:FindFirstChild("PlayerGui")
+    if sanityGui then
+        for _, gui in pairs(sanityGui:GetDescendants()) do
+            if gui:IsA("TextLabel") or gui:IsA("TextBox") then
+                local text = gui.Text:lower()
+                if text:find("sanity") then
+                    local num = tonumber(text:match("%d+"))
+                    if num then return num end
+                end
+                -- Check for bar/fill
+                if gui.Name:lower():find("sanity") or gui.Name:lower():find("health") then
+                    local parent = gui.Parent
+                    if parent and parent:IsA("Frame") then
+                        local bar = parent:FindFirstChildWhichIsA("Frame")
+                        if bar then
+                            local scale = bar.Size.X.Scale
+                            if scale then return math.floor(scale * 100) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return 100
+end
+
+-- ========== PATIENT MANAGEMENT ==========
+local function GetPatients()
+    local patients = {}
+    for _, obj in pairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") then
+            local name = obj.Name:lower()
+            if name:find("patient") or name:find("animal") or name:find("customer") then
+                local humanoid = obj:FindFirstChildOfClass("Humanoid")
+                if humanoid then
+                    table.insert(patients, {
+                        Model = obj,
+                        Humanoid = humanoid,
+                        RootPart = obj:FindFirstChild("HumanoidRootPart") or obj:FindFirstChild("Torso"),
+                        Name = obj.Name,
+                        Position = obj:GetPivot().Position
+                    })
+                end
+            end
+        end
+    end
+    return patients
+end
+
+local function GetPatientInRoom(roomNumber)
+    for _, patient in pairs(GetPatients()) do
+        if patient.RootPart then
+            -- Check if patient is in specific room
+            local room = Workspace:FindFirstChild("Room" .. tostring(roomNumber)) or Workspace:FindFirstChild("Room_" .. tostring(roomNumber))
+            if room then
+                local roomPos = room:GetPivot().Position
+                if GetDistance(patient.Position, roomPos) < 20 then
+                    return patient
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function GetCurrentPatient()
+    -- Get patient closest to player
+    local _, _, hrp = GetCharacter()
+    if not hrp then return nil end
+
+    local closest = nil
+    local closestDist = math.huge
+    for _, patient in pairs(GetPatients()) do
+        if patient.RootPart then
+            local dist = GetDistance(hrp.Position, patient.Position)
+            if dist < closestDist and dist < 30 then
+                closest = patient
+                closestDist = dist
+            end
+        end
+    end
+    return closest
+end
+
+local function IsPatientAnomaly(patient)
+    if not patient or not patient.Model then return false, "unknown" end
+
+    local model = patient.Model
+    local signs = {}
+
+    -- Check for anomaly indicators
+    for _, part in pairs(model:GetDescendants()) do
+        if part:IsA("BasePart") or part:IsA("MeshPart") then
+            local color = part.Color
+            local name = part.Name:lower()
+
+            -- Cursed photo signs (red/dark)
+            if color.R > 0.7 and color.G < 0.3 and color.B < 0.3 then
+                table.insert(signs, "cursed_red")
+            end
+
+            -- Black eyes
+            if name:find("eye") and color.R < 0.1 and color.G < 0.1 and color.B < 0.1 then
+                table.insert(signs, "black_eyes")
+            end
+
+            -- Human teeth
+            if name:find("teeth") or name:find("tooth") then
+                table.insert(signs, "human_teeth")
+            end
+
+            -- Static/unnatural
+            if part.Material == Enum.Material.Neon or part.Transparency > 0.5 then
+                table.insert(signs, "unnatural")
+            end
+        end
+
+        -- Check for particle effects (static, glow)
+        if part:IsA("ParticleEmitter") then
+            table.insert(signs, "particle_effect")
+        end
+    end
+
+    -- Check name patterns
+    local modelName = model.Name:lower()
+    if modelName:find("anomaly") or modelName:find("cursed") or modelName:find("corrupted") then
+        table.insert(signs, "name_anomaly")
+    end
+
+    return #signs > 0, table.concat(signs, ", ")
+end
+
+local function IsPatientHealed(patient)
+    if not patient or not patient.Humanoid then return false end
+    return patient.Humanoid.Health >= patient.Humanoid.MaxHealth * 0.95
+end
+
+local function IsPatientGone(patient)
+    if not patient or not patient.Model then return true end
+    return not patient.Model.Parent
+end
+
+-- ========== ITEM MANAGEMENT ==========
+local function GetItems()
+    local items = {}
+    for _, obj in pairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") or obj:IsA("BasePart") then
+            local name = obj.Name:lower()
+            if name:find("taser") then
+                table.insert(items, {Type = "Taser", Object = obj, Position = obj:GetPivot().Position})
+            elseif name:find("gun") or name:find("pistol") or name:find("weapon") then
+                table.insert(items, {Type = "Gun", Object = obj, Position = obj:GetPivot().Position})
+            elseif name:find("maple") or name:find("syrup") then
+                table.insert(items, {Type = "MapleSyrup", Object = obj, Position = obj:GetPivot().Position})
+            elseif name:find("eye") and name:find("drop") then
+                table.insert(items, {Type = "EyeDrops", Object = obj, Position = obj:GetPivot().Position})
+            elseif name:find("coffee") then
+                table.insert(items, {Type = "Coffee", Object = obj, Position = obj:GetPivot().Position})
+            elseif name:find("food") or name:find("burger") or name:find("pizza") then
+                table.insert(items, {Type = "Food", Object = obj, Position = obj:GetPivot().Position})
+            elseif name:find("dna") or name:find("sample") then
+                table.insert(items, {Type = "DNA", Object = obj, Position = obj:GetPivot().Position})
+            elseif name:find("blood") or name:find("syringe") then
+                table.insert(items, {Type = "Blood", Object = obj, Position = obj:GetPivot().Position})
+            end
+        end
+    end
+    return items
+end
+
+local function GetItemInBackpack(itemType)
+    local backpack = LocalPlayer:FindFirstChild("Backpack")
+    if not backpack then return nil end
+    for _, tool in pairs(backpack:GetChildren()) do
+        if tool:IsA("Tool") and tool.Name:lower():find(itemType:lower()) then
+            return tool
+        end
+    end
+    return nil
+end
+
+local function GetEquippedItem()
+    local character = LocalPlayer.Character
+    if not character then return nil end
+    for _, tool in pairs(character:GetChildren()) do
+        if tool:IsA("Tool") then
+            return tool
+        end
+    end
+    return nil
+end
+
+local function EquipItem(itemType)
+    local item = GetItemInBackpack(itemType)
+    if item then
+        local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid:EquipTool(item)
+            return true
+        end
+    end
+    return false
+end
+
+local function GrabItem(itemType)
+    local items = GetItems()
+    local _, _, hrp = GetCharacter()
+    if not hrp then return false end
+
+    for _, item in pairs(items) do
+        if item.Type == itemType and GetDistance(hrp.Position, item.Position) < 50 then
+            -- Teleport to item and grab
+            TeleportTo(item.Position + Vector3.new(0, 3, 0))
+            task.wait(0.3)
+
+            -- Try click detector
+            if item.Object then
+                local clickDetector = item.Object:FindFirstChildOfClass("ClickDetector")
+                if clickDetector then
+                    fireclickdetector(clickDetector)
+                    task.wait(0.2)
+                    return true
+                end
+
+                -- Try proximity prompt
+                local prompt = item.Object:FindFirstChildOfClass("ProximityPrompt")
+                if prompt then
+                    fireproximityprompt(prompt)
+                    task.wait(0.2)
+                    return true
+                end
+            end
+
+            -- Try remote
+            if Remotes.GetItem then
+                Remotes.GetItem:FireServer(itemType)
+                task.wait(0.2)
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- ========== MONSTER DETECTION ==========
+local function GetMonsters()
+    local monsters = {}
+    for _, obj in pairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") then
+            local name = obj.Name:lower()
+            if name:find("skinwalker") or name:find("ghost") or name:find("stalker") or 
+               name:find("bed monster") or name:find("head banger") or name:find("wall banger") or
+               name:find("tendril") or name:find("hider") or name:find("flesh") or
+               name:find("slime") or name:find("sludge") then
+                table.insert(monsters, {
+                    Model = obj,
+                    Name = obj.Name,
+                    Position = obj:GetPivot().Position,
+                    Type = name:find("skinwalker") and "Skinwalker" or
+                           name:find("ghost") and "Ghost" or
+                           name:find("stalker") and "Stalker" or
+                           name:find("bed") and "BedMonster" or
+                           name:find("head") and "HeadBanger" or
+                           name:find("wall") and "WallBanger" or
+                           name:find("tendril") and "Tendril" or
+                           name:find("hider") and "Hider" or
+                           name:find("flesh") and "FleshCeiling" or
+                           "Unknown"
+                })
+            end
+        end
+    end
+    return monsters
+end
+
+local function GetClosestMonster()
+    local _, _, hrp = GetCharacter()
+    if not hrp then return nil end
+
+    local monsters = GetMonsters()
+    local closest = nil
+    local closestDist = math.huge
+
+    for _, monster in pairs(monsters) do
+        local dist = GetDistance(hrp.Position, monster.Position)
+        if dist < closestDist then
+            closest = monster
+            closestDist = dist
+        end
+    end
+    return closest, closestDist
+end
+
+-- ========== AUTO PLAY LOGIC ==========
+local AutoPlayState = "IDLE" -- IDLE, GET_ITEM, DNA_SAMPLE, DIAGNOSE, HEAL, WAIT_LEAVE, KILL_MONSTER
+local CurrentPatient = nil
+local CurrentMonster = nil
+
+local function AutoPlayLogic()
+    if not getgenv().AutoPlayEnabled then return end
+
+    local _, _, hrp = GetCharacter()
+    if not hrp then return end
+
+    -- Check sanity first
+    local sanity = GetSanity()
+    if sanity <= (getgenv().SanityThreshold or 30) then
+        if getgenv().AutoCoffee then
+            local coffee = GetItemInBackpack("Coffee") or GetEquippedItem()
+            if coffee and coffee.Name:lower():find("coffee") then
+                if Remotes.Sanity then
+                    Remotes.Sanity:FireServer("Coffee")
+                elseif Remotes.UseItem then
+                    Remotes.UseItem:FireServer(coffee)
+                end
+                Notify("Sanity", "Auto-drank Coffee! (" .. sanity .. "%)", "Warning")
+                task.wait(1)
+            else
+                -- Try buy coffee
+                if Remotes.Buy then
+                    Remotes.Buy:FireServer("Coffee")
+                    task.wait(0.5)
+                end
+            end
+        elseif getgenv().AutoFood then
+            if Remotes.Buy then
+                Remotes.Buy:FireServer("Food")
+                task.wait(0.5)
+            end
+        end
+    end
+
+    -- Check for monsters first (priority!)
+    if getgenv().AutoKillMonsters then
+        local monster, dist = GetClosestMonster()
+        if monster and dist < 30 then
+            CurrentMonster = monster
+            AutoPlayState = "KILL_MONSTER"
+
+            -- Determine item needed
+            local itemNeeded = "Taser"
+            if monster.Type == "BedMonster" then
+                itemNeeded = "MapleSyrup"
+            elseif monster.Type == "Ghost" then
+                itemNeeded = "Taser" -- Sneak from behind
+            elseif monster.Type == "HeadBanger" or monster.Type == "WallBanger" then
+                itemNeeded = "Coffee"
+            elseif monster.Type == "FleshCeiling" then
+                itemNeeded = "EyeDrops"
+            end
+
+            -- Check if we have item
+            local hasItem = GetItemInBackpack(itemNeeded) or GetEquippedItem()
+            if not hasItem then
+                -- Grab item
+                Notify("Items", "Grabbing " .. itemNeeded .. " for " .. monster.Type, "Info")
+                GrabItem(itemNeeded)
+                task.wait(0.5)
+            end
+
+            -- Equip and use
+            EquipItem(itemNeeded)
+            task.wait(0.3)
+
+            -- Approach monster
+            TeleportTo(monster.Position + Vector3.new(0, 0, 5))
+            task.wait(0.3)
+
+            -- Use item on monster
+            if monster.Type == "Ghost" then
+                -- Need to sneak behind
+                TeleportTo(monster.Position - Vector3.new(0, 0, 3))
+                task.wait(0.2)
+            end
+
+            -- Fire/use
+            if Remotes.UseItem then
+                Remotes.UseItem:FireServer(monster.Model)
+            elseif Remotes.Treat then
+                Remotes.Treat:FireServer(monster.Model)
+            end
+
+            -- M1 attack if weapon
+            if itemNeeded == "Taser" or itemNeeded == "Gun" then
+                mouse1click()
+                task.wait(0.2)
+                mouse1click()
+            end
+
+            -- For Skinwalker, spam E
+            if monster.Type == "Skinwalker" then
+                for i = 1, 5 do
+                    keypress(0x45) -- E key
+                    task.wait(0.1)
+                    keyrelease(0x45)
+                end
+            end
+
+            Notify("Combat", "Attacked " .. monster.Type .. "!", "Success")
+            task.wait(1)
+            AutoPlayState = "IDLE"
+            return
+        end
+    end
+
+    -- Get patient
+    if AutoPlayState == "IDLE" or not CurrentPatient or IsPatientGone(CurrentPatient) then
+        CurrentPatient = GetCurrentPatient()
+        if not CurrentPatient then
+            -- Wait for patient
+            if getgenv().AutoWaitPatients then
+                Notify("Wait", "Waiting for next patient...", "Info")
+                task.wait(getgenv().PatientWaitDelay or 3)
+            end
+            return
+        end
+        AutoPlayState = "DNA_SAMPLE"
+    end
+
+    -- DNA/Blood Sample
+    if AutoPlayState == "DNA_SAMPLE" and (getgenv().AutoDNASample or getgenv().AutoBloodSample) then
+        TeleportTo(CurrentPatient.Position + Vector3.new(0, 0, 3))
+        task.wait(0.3)
+
+        if getgenv().AutoDNASample then
+            if Remotes.DNA then
+                Remotes.DNA:FireServer(CurrentPatient.Model)
+            elseif Remotes.DNA_Click then
+                fireclickdetector(Remotes.DNA_Click)
+            end
+            Notify("DNA", "Collected DNA Sample from " .. CurrentPatient.Name, "Success")
+        end
+
+        if getgenv().AutoBloodSample then
+            task.wait(0.2)
+            if Remotes.Blood then
+                Remotes.Blood:FireServer(CurrentPatient.Model)
+            elseif Remotes.Blood_Click then
+                fireclickdetector(Remotes.Blood_Click)
+            end
+            Notify("Blood", "Collected Blood Sample from " .. CurrentPatient.Name, "Success")
+        end
+
+        task.wait(0.5)
+        AutoPlayState = "DIAGNOSE"
+    end
+
+    -- Diagnose
+    if AutoPlayState == "DIAGNOSE" then
+        local isAnomaly, signs = IsPatientAnomaly(CurrentPatient)
+
+        if isAnomaly and getgenv().AutoRejectAnomaly then
+            -- Reject anomaly
+            if Remotes.Reject then
+                Remotes.Reject:FireServer(CurrentPatient.Model)
+            elseif Remotes.Shutter_Click then
+                fireclickdetector(Remotes.Shutter_Click)
+            end
+            Notify("Anomaly!", "Rejected " .. CurrentPatient.Name .. " (" .. signs .. ")", "Warning")
+            CurrentPatient = nil
+            AutoPlayState = "IDLE"
+            task.wait(1)
+            return
+        elseif not isAnomaly and getgenv().AutoAcceptNormal then
+            -- Accept normal
+            if Remotes.Accept then
+                Remotes.Accept:FireServer(CurrentPatient.Model)
+            end
+            Notify("Patient", "Accepted " .. CurrentPatient.Name, "Success")
+        end
+
+        task.wait(0.3)
+        AutoPlayState = "HEAL"
+    end
+
+    -- Heal with progress bar
+    if AutoPlayState == "HEAL" and getgenv().AutoHealProgress then
+        TeleportTo(CurrentPatient.Position + Vector3.new(2, 0, 2))
+        task.wait(0.2)
+
+        -- Start healing
+        if Remotes.Treat then
+            Remotes.Treat:FireServer(CurrentPatient.Model)
+        elseif Remotes.Heal then
+            Remotes.Heal:FireServer(CurrentPatient.Model)
+        elseif Remotes.Progress then
+            Remotes.Progress:FireServer(CurrentPatient.Model, "Start")
+        end
+
+        -- Wait for progress bar
+        local healTime = 0
+        local maxHealTime = 10 -- Max 10 seconds
+        while not IsPatientHealed(CurrentPatient) and healTime < maxHealTime do
+            if not getgenv().AutoPlayEnabled then break end
+
+            -- Continue healing (hold interaction)
+            if Remotes.Progress then
+                Remotes.Progress:FireServer(CurrentPatient.Model, "Continue")
+            end
+
+            task.wait(0.5)
+            healTime = healTime + 0.5
+
+            -- Check if patient still exists
+            if IsPatientGone(CurrentPatient) then
+                break
+            end
+        end
+
+        if IsPatientHealed(CurrentPatient) then
+            Notify("Heal", CurrentPatient.Name .. " is fully healed!", "Success")
+        end
+
+        AutoPlayState = "WAIT_LEAVE"
+    end
+
+    -- Wait for patient to leave
+    if AutoPlayState == "WAIT_LEAVE" and getgenv().AutoWaitPatients then
+        local waitTime = 0
+        local maxWait = 15
+
+        while not IsPatientGone(CurrentPatient) and waitTime < maxWait do
+            if not getgenv().AutoPlayEnabled then break end
+            task.wait(0.5)
+            waitTime = waitTime + 0.5
+
+            -- Check for monsters during wait
+            if getgenv().AutoKillMonsters then
+                local monster, dist = GetClosestMonster()
+                if monster and dist < 20 then
+                    AutoPlayState = "KILL_MONSTER"
+                    return
+                end
+            end
+        end
+
+        if IsPatientGone(CurrentPatient) then
+            Notify("Done", "Patient left. Ready for next!", "Success")
+            -- Collect cash if any
+            if getgenv().AutoCash then
+                for _, obj in pairs(Workspace:GetDescendants()) do
+                    if obj:IsA("BasePart") and (obj.Name:lower():find("cash") or obj.Name:lower():find("money")) then
+                        if GetDistance(obj.Position, hrp.Position) < 15 then
+                            firetouchinterest(hrp, obj, 0)
+                            firetouchinterest(hrp, obj, 1)
+                        end
+                    end
+                end
+            end
+        end
+
+        CurrentPatient = nil
+        AutoPlayState = "IDLE"
+        task.wait(getgenv().PatientWaitDelay or 2)
+    end
+
+    -- Auto Next Shift
+    if getgenv().AutoShift and AutoPlayState == "IDLE" then
+        local patients = GetPatients()
+        if #patients == 0 then
+            task.wait(2)
+            if #GetPatients() == 0 then
+                if Remotes.Shift then
+                    Remotes.Shift:FireServer("Next")
+                    Notify("Shift", "Starting next shift!", "Success")
+                end
+            end
+        end
+    end
+end
+
+-- ========== AUTO PLAY LOOP ==========
+task.spawn(function()
+    while true do
+        if getgenv().AutoPlayEnabled then
+            local success, err = pcall(AutoPlayLogic)
+            if not success then
+                warn("AutoPlay Error: " .. tostring(err))
+                task.wait(1)
+            end
+        end
+        task.wait(getgenv().AutoPlaySpeed or 0.5)
+    end
+end)
+
+-- ========== AUTO PLAY TAB UI ==========
+AutoPlay:AddSection("🤖 Main Auto Play")
+
+AutoPlay:AddToggle({
+    Name = "🚀 Auto Play (Full Cycle)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoPlayEnabled = value
+        if value then
+            AutoPlayState = "IDLE"
+            Notify("Auto Play", "Full Auto Play Started!", "Success")
+        else
+            Notify("Auto Play", "Auto Play Stopped!", "Info")
+        end
+    end,
+})
+
+AutoPlay:AddParagraph({
+    Title = "How Auto Play Works:",
+    Content = "1. Get DNA/Blood → 2. Diagnose → 3. Accept/Reject → 4. Heal (Progress Bar) → 5. Wait Leave → 6. Next Patient\n\nAuto handles monsters, sanity, and items!"
+})
+
+AutoPlay:AddSlider({
+    Name = "Auto Play Speed",
+    Min = 0.1,
+    Max = 3,
+    Default = 1,
+    Callback = function(value)
+        getgenv().AutoPlaySpeed = value
+    end,
+})
+
+AutoPlay:AddDivider()
+
+AutoPlay:AddSection("📋 Step-by-Step Controls")
+
+AutoPlay:AddToggle({
+    Name = "Get DNA Sample",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoDNASample = value
+    end,
+})
+
+AutoPlay:AddToggle({
+    Name = "Get Blood Sample",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoBloodSample = value
+    end,
+})
+
+AutoPlay:AddToggle({
+    Name = "Auto Diagnose & Accept/Reject",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoDiagnose = value
+        getgenv().AutoAcceptNormal = value
+        getgenv().AutoRejectAnomaly = value
+    end,
+})
+
+AutoPlay:AddToggle({
+    Name = "Auto Heal (Progress Bar)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoHealProgress = value
+    end,
+})
+
+AutoPlay:AddToggle({
+    Name = "Auto Wait Patient Leave",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoWaitPatients = value
+    end,
+})
+
+AutoPlay:AddSlider({
+    Name = "Patient Wait Delay (sec)",
+    Min = 1,
+    Max = 10,
+    Default = 3,
+    Callback = function(value)
+        getgenv().PatientWaitDelay = value
+    end,
+})
+
+AutoPlay:AddToggle({
+    Name = "Auto Next Shift",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoShift = value
+    end,
+})
+
+AutoPlay:AddToggle({
+    Name = "Auto Collect Cash",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoCash = value
+    end,
+})
+
+-- ========== PATIENTS TAB ==========
+Patients:AddSection("🐾 Patient Management")
+
+Patients:AddButton({
+    Name = "Get Current Patient Info",
+    Callback = function()
+        local patient = GetCurrentPatient()
+        if patient then
+            local isAnomaly, signs = IsPatientAnomaly(patient)
+            Notify("Patient", patient.Name .. "\nAnomaly: " .. tostring(isAnomaly) .. "\nSigns: " .. signs, "Info")
+        else
+            Notify("Patient", "No patient nearby!", "Warning")
+        end
+    end,
+})
+
+Patients:AddButton({
+    Name = "Teleport to Patient",
+    Callback = function()
+        local patient = GetCurrentPatient()
+        if patient and patient.RootPart then
+            TeleportTo(patient.Position + Vector3.new(0, 3, 0))
+            Notify("Teleport", "Teleported to " .. patient.Name, "Success")
+        end
+    end,
+})
+
+Patients:AddButton({
+    Name = "Heal Current Patient",
+    Callback = function()
+        local patient = GetCurrentPatient()
+        if patient and Remotes.Treat then
+            Remotes.Treat:FireServer(patient.Model)
+            Notify("Heal", "Healing " .. patient.Name, "Success")
+        end
+    end,
+})
+
+Patients:AddButton({
+    Name = "Reject Current Patient",
+    Callback = function()
+        local patient = GetCurrentPatient()
+        if patient and Remotes.Reject then
+            Remotes.Reject:FireServer(patient.Model)
+            Notify("Reject", "Rejected " .. patient.Name, "Warning")
+        end
+    end,
+})
+
+Patients:AddButton({
+    Name = "Accept Current Patient",
+    Callback = function()
+        local patient = GetCurrentPatient()
+        if patient and Remotes.Accept then
+            Remotes.Accept:FireServer(patient.Model)
+            Notify("Accept", "Accepted " .. patient.Name, "Success")
+        end
+    end,
+})
+
+-- ========== ITEMS TAB ==========
+Items:AddSection("🔫 Get Kill Items")
+
+Items:AddButton({
+    Name = "Grab Taser",
+    Callback = function()
+        if GrabItem("Taser") then
+            Notify("Items", "Got Taser!", "Success")
+        else
+            Notify("Items", "Taser not found nearby!", "Error")
+        end
+    end,
+})
+
+Items:AddButton({
+    Name = "Grab Gun",
+    Callback = function()
+        if GrabItem("Gun") then
+            Notify("Items", "Got Gun!", "Success")
+        else
+            Notify("Items", "Gun not found nearby!", "Error")
+        end
+    end,
+})
+
+Items:AddButton({
+    Name = "Grab Maple Syrup",
+    Callback = function()
+        if GrabItem("MapleSyrup") then
+            Notify("Items", "Got Maple Syrup!", "Success")
+        else
+            Notify("Items", "Maple Syrup not found!", "Error")
+        end
+    end,
+})
+
+Items:AddButton({
+    Name = "Grab Eye Drops",
+    Callback = function()
+        if GrabItem("EyeDrops") then
+            Notify("Items", "Got Eye Drops!", "Success")
+        else
+            Notify("Items", "Eye Drops not found!", "Error")
+        end
+    end,
+})
+
+Items:AddButton({
+    Name = "Grab Coffee",
+    Callback = function()
+        if GrabItem("Coffee") then
+            Notify("Items", "Got Coffee!", "Success")
+        else
+            Notify("Items", "Coffee not found!", "Error")
+        end
+    end,
+})
+
+Items:AddButton({
+    Name = "Grab Food",
+    Callback = function()
+        if GrabItem("Food") then
+            Notify("Items", "Got Food!", "Success")
+        else
+            Notify("Items", "Food not found!", "Error")
+        end
+    end,
+})
+
+Items:AddDivider()
+
+Items:AddSection("🛒 Auto Item Settings")
+
+Items:AddToggle({
+    Name = "Auto Get Items (Taser/Gun)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoGetItems = value
+    end,
+})
+
+Items:AddToggle({
+    Name = "Auto Grab Maple Syrup (Bed Monster)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoMapleSyrup = value
+    end,
+})
+
+Items:AddToggle({
+    Name = "Auto Grab Eye Drops (Flesh Ceiling)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoEyeDrops = value
+    end,
+})
+
+Items:AddToggle({
+    Name = "Auto Equip Best Item",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoEquipBest = value
+    end,
+})
+
+-- ========== ANOMALY TAB ==========
+Anomaly:AddSection("👁️ Anomaly Detection & Combat")
+
+Anomaly:AddToggle({
+    Name = "Auto Detect & Reject Anomalies",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoRejectAnomaly = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "Auto Kill Monsters",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoKillMonsters = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "Auto Close Shutter (Photo)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoShutterPhoto = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "Auto Shoot Skinwalkers",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoShoot = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "Auto Clean Slime",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoCleanSlime = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "Auto Extinguish Fire",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoFire = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "Auto Tase Ghost (From Behind)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoTaseGhost = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "Auto Handle Bed Monster (Maple Syrup)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoBedMonster = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "Auto Handle Flesh Ceiling (Eye Drops)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoFleshCeiling = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "Auto Handle Wall Banger (Coffee)",
+    Default = false,
+    Callback = function(value)
+        getgenv().AutoWallBanger = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "ESP Anomaly Patients",
+    Default = false,
+    Callback = function(value)
+        getgenv().ESPAnomaly = value
+    end,
+})
+
+Anomaly:AddToggle({
+    Name = "ESP Monsters",
+    Default = false,
+    Callback = function(value)
+        getgenv().ESPMonsters = value
+    end,
+})
+
+-- ========== VISUALS TAB ==========
+Visual:AddSection("👁️ Visual Modifications")
+
+Visual:AddToggle({
+    Name = "Full Bright",
+    Default = false,
+    Callback = function(value)
+        if value then
+            Lighting.Brightness = 5
+            Lighting.GlobalShadows = false
+            Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+        else
+            Lighting.Brightness = 1
+            Lighting.GlobalShadows = true
+            Lighting.Ambient = Color3.fromRGB(127, 127, 127)
+        end
+    end,
+})
+
+Visual:AddToggle({
+    Name = "No Fog",
+    Default = false,
+    Callback = function(value)
+        if value then
+            Lighting.FogEnd = 100000
+        else
+            Lighting.FogEnd = 500
+        end
+    end,
+})
+
+Visual:AddToggle({
+    Name = "ESP All Patients",
+    Default = false,
+    Callback = function(value)
+        getgenv().ESPPatients = value
+    end,
+})
+
+Visual:AddColorPicker({
+    Name = "ESP Color",
+    Default = Color3.fromRGB(0, 255, 0),
+    Flag = "ESPColors",
+    Callback = function(color)
+        getgenv().ESPColor = color
+    end,
+})
+
+Visual:AddSlider({
+    Name = "ESP Distance",
+    Min = 50,
+    Max = 5000,
+    Default = 1000,
+    Callback = function(value)
+        getgenv().ESPDistance = value
+    end,
+})
+
+-- ========== MISC TAB ==========
+Misc:AddSection("⚙️ Settings")
+
+Misc:AddSlider({
+    Name = "Walk Speed",
+    Min = 16,
+    Max = 200,
+    Default = 16,
+    Callback = function(value)
+        local _, hum = GetCharacter()
+        if hum then hum.WalkSpeed = value end
+    end,
+})
+
+Misc:AddSlider({
+    Name = "Jump Power",
+    Min = 50,
+    Max = 300,
+    Default = 50,
+    Callback = function(value)
+        local _, hum = GetCharacter()
+        if hum then hum.JumpPower = value end
+    end,
+})
+
+Misc:AddToggle({
+    Name = "Anti-AFK",
+    Default = false,
+    Callback = function(value)
+        getgenv().AntiAFK = value
+        if value then
+            LocalPlayer.Idled:Connect(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+            Notify("Anti-AFK", "Anti-AFK Enabled!", "Success")
+        end
+    end,
+})
+
+Misc:AddToggle({
+    Name = "Infinite Jump",
+    Default = false,
+    Callback = function(value)
+        getgenv().InfJump = value
+    end,
+})
+
+Misc:AddKeybind({
+    Name = "Toggle UI Keybind",
+    Default = Enum.KeyCode.RightShift,
+    Callback = function()
+        -- Handled by HyperUI
+    end,
+})
+
+Misc:AddButton({
+    Name = "Destroy UI",
+    Callback = function()
+        Window:Destroy()
+    end,
+})
+
+Misc:AddParagraph({
+    Title = "Credits",
+    Content = "Made by TheRkpyYT & Dev-ShiroHub\n© 2026 RkpyDevelopment Team™\n\nKuroVault - Animal Hospital Auto Play v2.0"
+})
+
+-- ========== ESP LOOP ==========
+local ESPs = {}
+local function CreateESP(obj, color, text)
+    if ESPs[obj] then return end
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "KuroESP"
+    billboard.AlwaysOnTop = true
+    billboard.Size = UDim2.new(0, 200, 0, 50)
+    billboard.StudsOffset = Vector3.new(0, 3, 0)
+    billboard.Adornee = obj:FindFirstChild("Head") or obj:FindFirstChild("HumanoidRootPart") or obj
+
+    local label = Instance.new("TextLabel")
+    label.Parent = billboard
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.Text = text or obj.Name
+    label.TextColor3 = color or Color3.fromRGB(255, 0, 0)
+    label.TextStrokeTransparency = 0
+    label.TextScaled = true
+    label.Font = Enum.Font.GothamBold
+
+    billboard.Parent = obj
+    ESPs[obj] = billboard
+end
+
+local function ClearESP()
+    for obj, esp in pairs(ESPs) do
+        if esp then pcall(function() esp:Destroy() end) end
+    end
+    ESPs = {}
+end
+
+RunService.Heartbeat:Connect(function()
+    -- Clear old ESPs
+    if not getgenv().ESPAnomaly and not getgenv().ESPMonsters and not getgenv().ESPPatients then
+        ClearESP()
+        return
+    end
+
+    -- ESP Anomaly Patients
+    if getgenv().ESPAnomaly then
+        for _, patient in pairs(GetPatients()) do
+            local isAnomaly, signs = IsPatientAnomaly(patient)
+            if isAnomaly then
+                CreateESP(patient.Model, Color3.fromRGB(255, 0, 0), "⚠️ " .. signs)
+            end
+        end
+    end
+
+    -- ESP Monsters
+    if getgenv().ESPMonsters then
+        for _, monster in pairs(GetMonsters()) do
+            CreateESP(monster.Model, Color3.fromRGB(128, 0, 128), "👹 " .. monster.Type)
+        end
+    end
+
+    -- ESP All Patients
+    if getgenv().ESPPatients then
+        for _, patient in pairs(GetPatients()) do
+            CreateESP(patient.Model, getgenv().ESPColor or Color3.fromRGB(0, 255, 0), "🐾 " .. patient.Name)
+        end
+    end
+end)
+
+-- ========== CHARACTER HANDLER ==========
+LocalPlayer.CharacterAdded:Connect(function(char)
+    Character = char
+    Humanoid = char:WaitForChild("Humanoid")
+    HumanoidRootPart = char:WaitForChild("HumanoidRootPart")
+end)
+
+-- ========== WELCOME ==========
+Notify("🏥 KuroVault Loaded!", "Animal Hospital Auto Play v2.0 ready!\nPress RightShift to toggle UI.\n\nAuto Play Cycle:\nDNA → Diagnose → Heal → Wait → Next!", "Success")
+
+Sanity:AddToggle({
+    Name = "☕ Auto Drink Coffee",
+    Default = false,
+    Callback = function(v) getgenv().Settings.AutoCoffee = v end,
+})
+
+Sanity:AddToggle({
+    Name = "🍔 Auto Eat Food",
+    Default = false,
+    Callback = function(v) getgenv().Settings.AutoFood = v end,
+})
+
+Sanity:AddToggle({
+    Name = "🛒 Auto Buy Coffee",
+    Default = false,
+    Callback = function(v) getgenv().Settings.AutoBuyCoffee = v end,
+})
+
+Sanity:AddToggle({
+    Name = "🛒 Auto Buy Food",
+    Default = false,
+    Callback = function(v) getgenv().Settings.AutoBuyFood = v end,
+})
+
+Sanity:AddSlider({
+    Name = "🧠 Sanity Threshold (%)",
+    Min = 10,
+    Max = 80,
+    Default = 30,
+    Callback = function(v) getgenv().Settings.SanityThreshold = v end,
+})
+
+Sanity:AddToggle({
+    Name = "🚨 Sanity Alert (<20%)",
+    Default = false,
+    Callback = function(v) getgenv().Settings.SanityAlert = v end,
+})
+
+Sanity:AddDivider()
+Sanity:AddSection("🛒 Quick Buy")
+
+Sanity:AddButton({
+    Name = "☕ Buy Coffee ($15)",
+    Callback = function()
+        if Remotes.Buy then
+            Remotes.Buy:FireServer("Coffee")
+            Notify("Shop", "Bought Coffee!", "Success")
+        else
+            Notify("Error", "Buy remote not found!", "Error")
+        end
+    end,
+})
+
+Sanity:AddButton({
+    Name = "🍔 Buy Food ($25)",
+    Callback = function()
+        if Remotes.Buy then
+            Remotes.Buy:FireServer("Food")
+            Notify("Shop", "Bought Food!", "Success")
+        end
+    end,
+})
+
+Sanity:AddButton({
+    Name = "💊 Buy Medkit ($50)",
+    Callback = function()
+        if Remotes.Buy then
+            Remotes.Buy:FireServer("Medkit")
+            Notify("Shop", "Bought Medkit!", "Success")
+        end
+    end,
+})
+
+-- ═══════════════════════════════════════════════════════════════
+-- UI: VISUALS TAB
+-- ═══════════════════════════════════════════════════════════════
+Visual:AddSection("👁️ Visual Mods")
+
+Visual:AddToggle({
+    Name = "☀️ Full Bright",
+    Default = false,
+    Callback = function(v)
+        getgenv().Settings.FullBright = v
+        if v then
+            Lighting.Brightness = 5
+            Lighting.GlobalShadows = false
+            Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+            Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+        else
+            Lighting.Brightness = 1
+            Lighting.GlobalShadows = true
+            Lighting.Ambient = Color3.fromRGB(127, 127, 127)
+            Lighting.OutdoorAmbient = Color3.fromRGB(127, 127, 127)
+        end
+    end,
+})
+
+Visual:AddToggle({
+    Name = "🌫️ No Fog",
+    Default = false,
+    Callback = function(v)
+        getgenv().Settings.NoFog = v
+        if v then
+            Lighting.FogEnd = 100000
+            Lighting.FogStart = 100000
+        else
+            Lighting.FogEnd = 500
+            Lighting.FogStart = 0
+        end
+    end,
+})
+
+Visual:AddToggle({
+    Name = "🎨 No Shadows",
+    Default = false,
+    Callback = function(v)
+        Lighting.GlobalShadows = not v
+    end,
+})
+
+Visual:AddDropdown({
+    Name = "🌅 Time of Day",
+    Options = { "Morning", "Noon", "Evening", "Night", "Midnight" },
+    Default = "Noon",
+    Callback = function(option)
+        local times = { Morning = "06:00:00", Noon = "12:00:00", Evening = "18:00:00", Night = "20:00:00", Midnight = "00:00:00" }
+        Lighting.TimeOfDay = times[option] or "12:00:00"
+    end,
+})
+
+Visual:AddDivider()
+Visual:AddSection("🎯 ESP Settings")
+
+Visual:AddToggle({
+    Name = "ESP All Patients",
+    Default = false,
+    Callback = function(v) getgenv().Settings.ESPPatients = v end,
+})
+
+Visual:AddToggle({
+    Name = "ESP Anomaly Only",
+    Default = false,
+    Callback = function(v) getgenv().Settings.ESPAnomaly = v end,
+})
+
+Visual:AddToggle({
+    Name = "ESP Monsters",
+    Default = false,
+    Callback = function(v) getgenv().Settings.ESPMonsters = v end,
+})
+
+Visual:AddToggle({
+    Name = "ESP Items",
+    Default = false,
+    Callback = function(v) getgenv().Settings.ESPItems = v end,
+})
+
+Visual:AddColorPicker({
+    Name = "ESP Color",
+    Default = Color3.fromRGB(0, 255, 0),
+    Flag = "ESPColors",
+    Callback = function(color) getgenv().Settings.ESPColor = color end,
+})
+
+Visual:AddSlider({
+    Name = "ESP Distance",
+    Min = 50,
+    Max = 10000,
+    Default = 1000,
+    Callback = function(v) getgenv().Settings.ESPDistance = v end,
+})
+
+-- ═══════════════════════════════════════════════════════════════
+-- UI: TELEPORT TAB
+-- ═══════════════════════════════════════════════════════════════
+Teleport:AddSection("🌀 Teleport Locations")
+
+Teleport:AddButton({
+    Name = "🏥 Lobby/Office",
+    Callback = function()
+        local lobby = Workspace:FindFirstChild("Lobby") or Workspace:FindFirstChild("Office") or Workspace:FindFirstChild("Spawn")
+        if lobby then
+            TP(lobby:GetPivot().Position + Vector3.new(0, 5, 0))
+            Notify("Teleport", "Teleported to Lobby!", "Success")
+        end
+    end,
+})
+
+Teleport:AddButton({
+    Name = "🛒 Shop",
+    Callback = function()
+        local shop = Workspace:FindFirstChild("Shop") or Workspace:FindFirstChild("Store")
+        if shop then
+            TP(shop:GetPivot().Position + Vector3.new(0, 5, 0))
+            Notify("Teleport", "Teleported to Shop!", "Success")
+        end
+    end,
+})
+
+Teleport:AddButton({
+    Name = "🚪 Room 1",
+    Callback = function() TP(Vector3.new(-50, 5, 0)) end,
+})
+
+Teleport:AddButton({
+    Name = "🚪 Room 2",
+    Callback = function() TP(Vector3.new(-25, 5, 0)) end,
+})
+
+Teleport:AddButton({
+    Name = "🚪 Room 3",
+    Callback = function() TP(Vector3.new(0, 5, 0)) end,
+})
+
+Teleport:AddButton({
+    Name = "🚪 Room 4",
+    Callback = function() TP(Vector3.new(25, 5, 0)) end,
+})
+
+Teleport:AddButton({
+    Name = "🚪 Room 5",
+    Callback = function() TP(Vector3.new(50, 5, 0)) end,
+})
+
+Teleport:AddButton({
+    Name = "🚪 Room 6",
+    Callback = function() TP(Vector3.new(75, 5, 0)) end,
+})
+
+Teleport:AddButton({
+    Name = "🚪 Room 7",
+    Callback = function() TP(Vector3.new(100, 5, 0)) end,
+})
+
+Teleport:AddButton({
+    Name = "🔪 Surgery Room (8)",
+    Callback = function()
+        local surgery = Workspace:FindFirstChild("Room8") or Workspace:FindFirstChild("Room_8") or Workspace:FindFirstChild("SurgeryRoom")
+        if surgery then
+            TP(surgery:GetPivot().Position + Vector3.new(0, 5, 0))
+            Notify("Teleport", "Teleported to Surgery Room!", "Success")
+        end
+    end,
+})
+
+Teleport:AddButton({
+    Name = "📹 Camera Room",
+    Callback = function()
+        local cam = Workspace:FindFirstChild("CameraRoom") or Workspace:FindFirstChild("MonitorRoom")
+        if cam then
+            TP(cam:GetPivot().Position + Vector3.new(0, 5, 0))
+            Notify("Teleport", "Teleported to Camera Room!", "Success")
+        end
+    end,
+})
+
+Teleport:AddDivider()
+Teleport:AddSection("📍 Custom Teleport")
+
+Teleport:AddTextbox({
+    Name = "X Coordinate",
+    Placeholder = "0",
+    Callback = function(text, enter)
+        if enter then getgenv().CustomTPX = tonumber(text) or 0 end
+    end,
+})
+
+Teleport:AddTextbox({
+    Name = "Y Coordinate",
+    Placeholder = "0",
+    Callback = function(text, enter)
+        if enter then getgenv().CustomTPY = tonumber(text) or 0 end
+    end,
+})
+
+Teleport:AddTextbox({
+    Name = "Z Coordinate",
+    Placeholder = "0",
+    Callback = function(text, enter)
+        if enter then getgenv().CustomTPZ = tonumber(text) or 0 end
+    end,
+})
+
+Teleport:AddButton({
+    Name = "🌀 Teleport to Coordinates",
+    Callback = function()
+        local x = getgenv().CustomTPX or 0
+        local y = getgenv().CustomTPY or 0
+        local z = getgenv().CustomTPZ or 0
+        TP(Vector3.new(x, y, z))
+        Notify("Teleport", "Teleported to " .. x .. ", " .. y .. ", " .. z, "Success")
+    end,
+})
+
+-- ═══════════════════════════════════════════════════════════════
+-- UI: MISC TAB
+-- ═══════════════════════════════════════════════════════════════
+Misc:AddSection("⚙️ Player Settings")
+
+Misc:AddSlider({
+    Name = "🏃 Walk Speed",
+    Min = 16,
+    Max = 200,
+    Default = 16,
+    Callback = function(v)
+        getgenv().Settings.WalkSpeed = v
+        local _, hum = GetChar()
+        if hum then hum.WalkSpeed = v end
+    end,
+})
+
+Misc:AddSlider({
+    Name = "🦘 Jump Power",
+    Min = 50,
+    Max = 300,
+    Default = 50,
+    Callback = function(v)
+        getgenv().Settings.JumpPower = v
+        local _, hum = GetChar()
+        if hum then hum.JumpPower = v end
+    end,
+})
+
+Misc:AddToggle({
+    Name = "👻 No Clip",
+    Default = false,
+    Callback = function(v)
+        getgenv().Settings.NoClip = v
+        local char, hum = GetChar()
+        if char then
+            for _, part in pairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = not v
+                end
+            end
+        end
+    end,
+})
+
+Misc:AddToggle({
+    Name = "🛡️ Anti-AFK",
+    Default = false,
+    Callback = function(v)
+        getgenv().Settings.AntiAFK = v
+        if v then
+            LocalPlayer.Idled:Connect(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+            Notify("Anti-AFK", "Anti-AFK enabled!", "Success")
+        end
+    end,
+})
+
+Misc:AddToggle({
+    Name = "🦘 Infinite Jump",
+    Default = false,
+    Callback = function(v)
+        getgenv().Settings.InfiniteJump = v
+    end,
+})
+
+Misc:AddKeybind({
+    Name = "Toggle UI Keybind",
+    Default = Enum.KeyCode.RightShift,
+    Callback = function()
+        -- Handled by HyperUI
+    end,
+})
+
+Misc:AddDivider()
+Misc:AddSection("💾 Config")
+
+Misc:AddButton({
+    Name = "💾 Save Config",
+    Callback = function()
+        local config = HttpService:JSONEncode(getgenv().Settings)
+        writefile("KuroVault_AnimalHospital_Config.json", config)
+        Notify("Config", "Config saved!", "Success")
+    end,
+})
+
+Misc:AddButton({
+    Name = "📂 Load Config",
+    Callback = function()
+        if isfile("KuroVault_AnimalHospital_Config.json") then
+            local config = readfile("KuroVault_AnimalHospital_Config.json")
+            getgenv().Settings = HttpService:JSONDecode(config)
+            Notify("Config", "Config loaded!", "Success")
+        else
+            Notify("Config", "No config found!", "Error")
+        end
+    end,
+})
+
+Misc:AddDivider()
+Misc:AddSection("ℹ️ Info")
+
+Misc:AddParagraph({
+    Title = "KuroVault Animal Hospital v3.0",
+    Content = "Made by TheRkpyYT & Dev-ShiroHub\n© 2026 RkpyDevelopment Team™\n\nGame: Animal Hospital (Place ID: 12842445595)\nUI: HyperUI Library\n\nFeatures: Auto Play, Surgery, Monitor, Combat, ESP, Teleport"
+})
+
+Misc:AddButton({
+    Name = "❌ Destroy UI",
+    Callback = function()
+        Window:Destroy()
+    end,
+})
+
+-- ═══════════════════════════════════════════════════════════════
+-- INFINITE JUMP HANDLER
+-- ═══════════════════════════════════════════════════════════════
+UserInputService.JumpRequest:Connect(function()
+    if getgenv().Settings.InfiniteJump then
+        local _, hum = GetChar()
+        if hum then
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+-- ═══════════════════════════════════════════════════════════════
+-- WELCOME NOTIFICATION
+-- ═══════════════════════════════════════════════════════════════
+task.wait(1)
+Notify(
+    "🏥 KuroVault Ultimate v3.0",
+    "Animal Hospital script loaded!\n\n🎯 Auto Play: DNA → Diagnose → Heal → Next\n🔪 Auto Surgery: Room 8\n📹 Auto Monitor: CCTV\n⚔️ Auto Combat: All monsters\n\nPress RightShift to toggle UI!",
+    "Success"
+)
